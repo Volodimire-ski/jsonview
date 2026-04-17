@@ -1,46 +1,45 @@
 package com.example.jsonview.Service;
 
-import com.example.jsonview.Model.Order;
+import com.example.jsonview.Controller.UserDTO;
 import com.example.jsonview.Model.User;
+import com.example.jsonview.Repository.OrderRepository;
 import com.example.jsonview.Repository.UserRepository;
+import com.example.jsonview.Utils.MyMapper;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
-import java.util.List;
 import java.util.NoSuchElementException;
-import java.util.Optional;
 
 @Service
 public class UserService {
-    @Autowired
-    UserRepository userRepository;
+    private final UserRepository userRepository;
+    private final OrderRepository orderRepository;
+    private final MyMapper mapper;
 
-    public User getUser(long id) {
-        return userRepository.findById(id).orElseThrow(NoSuchElementException::new);
+    @Autowired
+    public UserService(UserRepository userRepository, OrderRepository orderRepository, MyMapper mapper) {
+        this.userRepository = userRepository;
+        this.orderRepository = orderRepository;
+        this.mapper = mapper;
     }
-    public List<User> getAllUsers() {
-        return userRepository.findAll();
+
+    public UserDTO getUser(long id) {
+        User user = userRepository.findById(id).orElseThrow(NoSuchElementException::new);
+        return mapper.userToUserDTO(user);
     }
-    public User createUser(User user) {
-        return userRepository.save(user);
+    public Page<UserDTO> getAllUsers(Pageable pageable) {
+        Page<User> users = userRepository.findAll(pageable);
+        return users.map(mapper::userToUserDTO);
     }
-    public User updateUser(User user, long id) {
-        Optional<User> fromDB = userRepository.findById(id);
-        if(fromDB.isEmpty()) throw new NoSuchElementException();
-        else {
-            if(!user.getName().isEmpty()) {
-               fromDB.get().setName(user.getName());
-            }
-            if(!user.getEmail().isEmpty()) {
-                fromDB.get().setEmail(user.getEmail());
-            }
-            if(!user.getOrders().isEmpty()) {
-                for(Order o : user.getOrders()) {
-                    fromDB.get().setOrder(o);
-                }
-            }
-        }
-        userRepository.save(fromDB.get());
-        return fromDB.get();
+    public UserDTO createUser(UserDTO userDTO) {
+        User user = mapper.userDTOtoUser(userDTO);
+        return mapper.userToUserDTO(userRepository.save(user));
+    }
+    public UserDTO updateUser(UserDTO dto, long id) {
+        User user = userRepository.findById(id).orElseThrow(NoSuchElementException::new);
+        mapper.updateUserFromDTO(dto,user);
+        return mapper.userToUserDTO(userRepository.save(user));
     }
     public void deleteUser(long id) {
         if(userRepository.existsById(id)) {

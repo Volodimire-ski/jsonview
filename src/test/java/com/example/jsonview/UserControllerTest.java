@@ -1,14 +1,15 @@
 package com.example.jsonview;
 
-
+import com.example.jsonview.Controller.OrderDTO;
 import com.example.jsonview.Controller.UserController;
-import com.example.jsonview.Model.User;
+import com.example.jsonview.Controller.UserDTO;
 import com.example.jsonview.Service.UserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
-import org.springframework.http.MediaType;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -17,15 +18,15 @@ import java.util.List;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultHandlers.print;
-import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.*;
 
 @WebMvcTest(UserController.class)
 public class UserControllerTest {
-    List<User> users = new ArrayList<>();
+    private final List<UserDTO> users = new ArrayList<>();
+    private final Page<UserDTO> page = new PageImpl<>(users);
+
     @Autowired
     MockMvc mockMvc;
 
@@ -35,7 +36,12 @@ public class UserControllerTest {
     @BeforeEach
     public void init(){
         for(int i = 0;i<10;i++) {
-            users.add(new User("User + ".concat(String.valueOf(i)),"a@aa.aa"));
+            users.add(UserDTO.builder()
+                    .name(String.format("User number %d",i))
+                    .email(String.format("%d@mail.com",i))
+                    .orders(List.of(new OrderDTO()))
+                    .build());
+
         }
     }
 
@@ -45,13 +51,13 @@ public class UserControllerTest {
         mockMvc.perform(get("/api/users/5"))
                 .andDo(print())
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.name", is("User + 5")))
-                .andExpect(jsonPath("$.email", is("a@aa.aa")))
+                .andExpect(jsonPath("$.name", is("User number 5")))
+                .andExpect(jsonPath("$.email", is("5@mail.com")))
                 .andExpect(jsonPath("$.orders").exists());
     }
     @Test
     void giveAllUsersReturnAllUsers() throws Exception {
-        when(userService.getAllUsers()).thenReturn(users);
+        when(userService.getAllUsers(page.getPageable())).thenReturn(page);
         mockMvc.perform(get("/api/users"))
                 .andDo(print())
                 .andExpect(status().isOk())
